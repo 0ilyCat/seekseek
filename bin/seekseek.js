@@ -2,56 +2,67 @@
 import { parseArgs } from 'node:util';
 import { inspect, startLogin, platforms } from '../lib/health.js';
 import { createRuntime } from '../lib/runtime.js';
-
-const usage = `seekseek status [platform...] [--json]
-seekseek doctor [platform...] [--json]
-seekseek setup [platform...] [--json]
-seekseek login [platform...] [--json]
-seekseek profile [use <profile>]
-seekseek opencli <platform> <action> [args...]
-
-Platforms: ${Object.keys(platforms).join(', ')}
-status/doctor probe live authorization. setup/login also start missing logins.
-Telegram is disabled by default. To select a connected Chrome profile, use 'seekseek profile use <profile>'.`;
+import { formatError, formatReport, formatUsage, shouldUseColor } from '../lib/format.js';
 
 async function run(args) {
   const [command, ...rest] = args;
+  const color = shouldUseColor(process.stdout);
+
   if (!command || ['--help', '-h', 'help'].includes(command)) {
-    console.log(usage);
+    console.log(formatUsage(platforms, { color }));
     return;
   }
-  const runtime = createRuntime();
+
   if (command === 'opencli') {
     const [site, action, ...actionArgs] = rest;
-    if (!Object.hasOwn(platforms, site) || !platforms[site].read?.includes(action)) {
-      throw new Error('Expected a supported platform and read action. See seekseek --help.');
+    if (!site || !Object.hasOwn(platforms, site)) {
+      throw new Error(`不支持的平台 "${site ?? ''}"。请运行 \`seekseek --help\` 查看受支持平台。`);
     }
+    const readActions = platforms[site].read;
+    if (!readActions?.length) {
+      throw new Error(`平台 "${site}" 未开放 \`seekseek opencli\` 只读采集动作。`);
+    }
+    if (!action || !readActions.includes(action)) {
+      throw new Error(
+        `平台 "${site}" 仅支持只读动作：${readActions.join(', ')}。如需完整能力请直接调用 \`opencli\`。`,
+      );
+    }
+    const runtime = createRuntime();
     process.exitCode = await runtime.forward([site, action, ...actionArgs]);
     return;
   }
+
   if (command === 'profile') {
     if (rest.length && (rest.length !== 2 || rest[0] !== 'use' || rest[1].startsWith('-'))) {
-      throw new Error('Usage: seekseek profile [use <profile>]');
+      throw new Error('用法：seekseek profile [use <配置ID>]');
     }
+    const runtime = createRuntime();
     process.exitCode = await runtime.forward(['profile', ...(rest.length ? rest : ['list'])]);
     return;
   }
+
   if (!['status', 'doctor', 'setup', 'login'].includes(command)) {
-    throw new Error(`Unknown command: ${command}`);
+    throw new Error(`未知命令：${command}。请运行 \`seekseek --help\` 查看可用命令。`);
   }
+
   const { values, positionals } = parseArgs({
     args: rest,
     options: { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
     allowPositionals: true,
   });
   if (values.help) {
-    console.log(usage);
+    console.log(formatUsage(platforms, { color }));
     return;
   }
+
   const sites = [...new Set(positionals.length ? positionals : Object.keys(platforms))];
   for (const site of sites) {
-    if (!Object.hasOwn(platforms, site)) throw new Error(`Unknown platform: ${site}`);
+    if (!Object.hasOwn(platforms, site)) {
+      throw new Error(`不支持的平台：${site}。受支持平台：${Object.keys(platforms).join(', ')}`);
+    }
   }
+
+  const runtime = createRuntime();
   const report = await inspect(sites, runtime);
   if (command === 'setup' || command === 'login') {
     await startLogin(report, runtime, { interactive: command === 'login' && !values.json && process.stdin.isTTY });
@@ -60,16 +71,11 @@ async function run(args) {
     console.log(JSON.stringify(report));
     return;
   }
-  if (report.bridge.state !== 'not_checked') console.log(`Chrome Bridge: ${report.bridge.state}`);
-  for (const site of report.platforms) {
-    console.log(`${site.platform.padEnd(13)} ${site.state}${site.code ? ` (${site.code})` : ''}`);
-  }
-  for (const action of report.actions) {
-    console.log(`${action.state}: ${action.platform} ${action.type}${action.url ? ` ${action.url}` : ''}${action.hint ? ` — ${action.hint}` : ''}`);
-  }
+  const envInfo = command === 'doctor' ? runtime.getEnvInfo() : undefined;
+  console.log(formatReport(report, { command, color, envInfo }));
 }
 
 run(process.argv.slice(2)).catch(error => {
-  console.error(`seekseek: ${error.message}`);
+  console.error(formatError(error.message, { color: shouldUseColor(process.stderr) }));
   process.exitCode = 1;
 });

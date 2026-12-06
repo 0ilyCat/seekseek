@@ -17,12 +17,13 @@ seekseek doctor
 ## 使用
 
 ```sh
+seekseek status
 seekseek doctor reddit github --json
 seekseek login github
 seekseek opencli reddit search "research topic" -f json
 ```
 
-`doctor` 检查状态，`setup` 和 `login` 打开授权入口。省略平台时会检查所有支持的平台。有多个 Chrome 配置同时连接时，可以用 `seekseek profile` 查看，再用 `seekseek profile use <id>` 选择。Telegram 默认关闭。
+`status` 快速查看桥接和各平台状态概览，`doctor` 输出完整环境诊断、错误码说明与待处理操作，`setup` 和 `login` 打开授权入口。省略平台时会检查所有支持的平台。终端默认输出带颜色标注的结构化中文报告（`NO_COLOR=1` 可关闭颜色），加上 `--json` 则输出原始英文状态码和结构化 JSON 供 Agent 与脚本消费。有多个 Chrome 配置同时连接时，可以用 `seekseek profile` 查看，再用 `seekseek profile use <id>` 选择。Telegram 默认关闭。
 
 在 Codex 中，把仓库里的 [seekseek/](seekseek/) 复制到用户技能目录，例如 `~/.agents/skills/`。输入 `$seekseek` 并选中 Skill，再输入研究主题。授权未完成时，Skill 会继续查可用的公开来源并标明覆盖范围。 [平台能力](seekseek/references/capabilities.md)
 

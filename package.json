@@ -6,7 +6,7 @@
   "license": "MIT",
   "bin": { "seekseek": "bin/seekseek.js" },
   "engines": { "node": ">=20.18.1" },
-  "scripts": { "test": "node --test test/health.test.js" },
+  "scripts": { "test": "node --test test/health.test.js test/format.test.js" },
   "files": ["bin/", "lib/", "seekseek/", "README.md"],
   "dependencies": { "@jackwener/opencli": "2.0.3" },
   "repository": { "type": "git", "url": "git+https://github.com/0ilyCat/seekseek.git" }
